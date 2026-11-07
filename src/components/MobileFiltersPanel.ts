@@ -16,10 +16,12 @@ export class MobileFiltersPanel {
   readonly closeButton: Locator
   readonly applyButton: Locator
   readonly clearButton: Locator
+  /** Scope for accessibility scans of the open panel. */
+  static readonly ROOT_SELECTOR = '[class~="Filters__isFilterShow"]'
 
   constructor(readonly page: Page) {
     this.openButton = page.getByRole('button', { name: /Фільтр$/ })
-    this.root = page.locator('[class~="Filters__isFilterShow"]')
+    this.root = page.locator(MobileFiltersPanel.ROOT_SELECTOR)
     const header = this.root.locator('[class~="ModalHeader__header"]')
     this.title = header.locator('[class~="ModalHeader__title"]')
     // The header has two buttons; the close icon is the last one (its name is the icon ligature).

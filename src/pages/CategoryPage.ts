@@ -16,6 +16,8 @@ import { Sorting } from '../components/Sorting'
  */
 export class CategoryPage {
   readonly heading: Locator
+  /** The document body; the mobile Filter panel locks page scrolling with overflow:hidden on it. */
+  readonly body: Locator
   readonly notFoundHeading: Locator
   readonly priceFilter: PriceFilter
   readonly mobileFilters: MobileFiltersPanel
@@ -27,6 +29,7 @@ export class CategoryPage {
 
   constructor(readonly page: Page) {
     this.heading = page.getByRole('heading', { level: 1 })
+    this.body = page.locator('body')
     this.notFoundHeading = page.getByText('Сторінка не знайдена!')
     this.priceFilter = new PriceFilter(page)
     this.mobileFilters = new MobileFiltersPanel(page)
@@ -62,6 +65,24 @@ export class CategoryPage {
       },
       PriceFilter.INPUT_SELECTOR,
       { timeout: TIMEOUT.HYDRATION },
+    )
+  }
+
+  /**
+   * Waits until the page has painted the result of the last state change: two animation frames
+   * after the call, i.e. after React committed the update triggered by a resolved request. A
+   * rendering signal, not a fixed delay.
+   */
+  async waitForRender(): Promise<void> {
+    await this.page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve()
+            })
+          })
+        }),
     )
   }
 

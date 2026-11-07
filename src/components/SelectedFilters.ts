@@ -11,6 +11,13 @@ export class SelectedFilters {
   readonly chips: Locator
   /** Chips whose name starts with "від " or "до ": the price chip. */
   readonly priceChips: Locator
+  /** Any chip that starts like a price chip ("від …" / "до …"), whatever its value. */
+  readonly priceLikeChips: Locator
+  /**
+   * Price-like chips whose value is not a whole number: anything other than "від N", "до N" or
+   * "від N до M" before the trailing close-icon ligature ("…makeup-close-bold-outline").
+   */
+  readonly malformedPriceChips: Locator
   readonly clearAllButton: Locator
 
   constructor(readonly page: Page) {
@@ -18,6 +25,10 @@ export class SelectedFilters {
     const list = this.root.locator('[class~="Tags__list"]')
     this.chips = list.getByRole('button')
     this.priceChips = list.getByRole('button', { name: /^(від|до) -?\d/ })
+    this.priceLikeChips = list.getByRole('button', { name: /^(від|до) / })
+    this.malformedPriceChips = this.priceLikeChips.filter({
+      hasNotText: /^(?:від -?\d+(?: до -?\d+)?|до -?\d+)(?:makeup-|$)/,
+    })
     this.clearAllButton = this.root.getByRole('button', { name: 'Зняти фільтри', exact: true })
   }
 

@@ -15,6 +15,15 @@ import { escapeRegExp } from '../utils/priceParser'
 export class PriceFilter {
   /** Selector used to detect hydration: React attaches its props to this input once interactive. */
   static readonly INPUT_SELECTOR = '[class~="PriceSelector__input"]'
+  /**
+   * The block has no wrapper, so an accessibility scan is scoped to its three sibling parts: the
+   * «Вартість» toggle, the preset list and the field list.
+   */
+  static readonly SCOPE_SELECTORS: readonly string[] = [
+    '[class~="PriceSelector__button"]',
+    '[class~="PriceSelector__price"]',
+    '[class~="PriceSelector__fields"]',
+  ]
 
   /** Heading toggle «Вартість» that expands / collapses the block. */
   readonly toggle: Locator
