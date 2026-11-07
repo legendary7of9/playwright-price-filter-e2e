@@ -28,6 +28,7 @@ export class CatalogApi {
     const response = await this.request.get(`/shop/v1/categories/${categoryId}/products/filters/`, {
       params: toParams(query),
       headers: HEADERS,
+      maxRetries: NETWORK_RETRIES,
     })
     return parse(response, FiltersResponseSchema, 'products/filters')
   }
@@ -36,6 +37,7 @@ export class CatalogApi {
     const response = await this.request.get(`/shop/v1/categories/${categoryId}/products/`, {
       params: toParams({ offset: 0, ...query }),
       headers: HEADERS,
+      maxRetries: NETWORK_RETRIES,
     })
     return parse(response, ProductListResponseSchema, 'products')
   }
@@ -46,10 +48,6 @@ export class CatalogApi {
     return { min: price.min, max: price.max }
   }
 
-  /**
-   * Current prices of regular, in-stock, non-sponsored products on the unfiltered first page in
-   * the default sort: the "reference prices" population of docs/test-cases.md.
-   */
   /**
    * The first listed brand whose count, within the filter state `query`, is in `range`. Options
    * come in the order the Brand group lists them on the page (checked 2026-11-07).
@@ -75,6 +73,10 @@ export class CatalogApi {
     return { groupId: group.id, id: option.id, name: option.name.trim(), total: option.total }
   }
 
+  /**
+   * Current prices of regular, in-stock, non-sponsored products on the unfiltered first page in
+   * the default sort: the "reference prices" population of docs/test-cases.md.
+   */
   async getReferencePagePrices(categoryId: number): Promise<number[]> {
     const { products } = await this.getProducts(categoryId)
     return products
@@ -83,6 +85,12 @@ export class CatalogApi {
       .flatMap((product) => (product.price ? [product.price.current] : []))
   }
 }
+
+/**
+ * Playwright retries only on network errors (e.g. ECONNRESET), never on HTTP statuses. Safe here:
+ * every call is a read-only GET.
+ */
+const NETWORK_RETRIES = 2
 
 /** Same language as the page's own catalogue requests (config/catalog.ts). */
 const HEADERS = { 'accept-language': CATALOG_LANGUAGE }

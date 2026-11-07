@@ -26,6 +26,19 @@ export function isProductListUrl(url: string, categoryId: number): boolean {
   return pathname === `/shop/v1/categories/${categoryId}/products/`
 }
 
+/**
+ * True for the category data the page itself loads and caches: the category record
+ * (/categories/{id}/), its product list and its filters. Blocks, banners, ads are excluded.
+ */
+export function isCategoryDataUrl(url: string, categoryId: number): boolean {
+  const { pathname } = new URL(url)
+  return (
+    pathname === `/shop/v1/categories/${categoryId}/` ||
+    isProductListUrl(url, categoryId) ||
+    isFiltersUrl(url, categoryId)
+  )
+}
+
 export function isFiltersUrl(url: string, categoryId: number): boolean {
   const { pathname } = new URL(url)
   return pathname === `/shop/v1/categories/${categoryId}/products/filters/`

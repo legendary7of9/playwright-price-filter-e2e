@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchesCatalogQuery } from '../../src/utils/catalogQuery'
+import { isCategoryDataUrl, matchesCatalogQuery } from '../../src/utils/catalogQuery'
 import { isBlockedUrl } from '../../src/utils/hosts'
 import {
   buildFilterHash,
@@ -67,6 +67,18 @@ describe('filter hash', () => {
     expect(hasNoHash(CATEGORY)).toBe(true)
     expect(hasNoHash(`${CATEGORY}#`)).toBe(true)
     expect(hasNoHash(`${CATEGORY}#price_from=1`)).toBe(false)
+  })
+})
+
+describe('isCategoryDataUrl', () => {
+  it('matches the category record, product list and filters of that category only', () => {
+    expect(isCategoryDataUrl(`${API}/?withoutReviews=false&priceFrom=5`, 3)).toBe(true)
+    expect(isCategoryDataUrl(`${API}/products/?offset=0`, 3)).toBe(true)
+    expect(isCategoryDataUrl(`${API}/products/filters/`, 3)).toBe(true)
+    expect(isCategoryDataUrl(`${API}/blocks/?blockId=915`, 3)).toBe(false)
+    expect(isCategoryDataUrl('https://makeup.com.ua/shop/v1/categories/20273/products/', 3)).toBe(
+      false,
+    )
   })
 })
 

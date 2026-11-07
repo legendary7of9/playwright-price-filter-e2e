@@ -345,19 +345,36 @@ export class PriceFilterActions {
       await type()
       return null
     }
-    return this.applyState(next, type)
+    // Typing is idempotent, so it may be repeated if the page reloads its list and drops the value.
+    return this.applyState(next, type, { retypeOnReset: true })
   }
 
-  /** Performs `trigger` and waits until `next` is applied (URL hash + catalogue response). */
+  /**
+   * Performs `trigger` and waits until `next` is applied (URL hash + catalogue response).
+   * `retypeOnReset` is only for idempotent triggers (typing into a field): never for navigation
+   * (Back/Forward) or clicks on elements that disappear.
+   */
   private async applyState(
     next: PriceHashState,
     trigger: () => Promise<unknown>,
+    { retypeOnReset = false }: { readonly retypeOnReset?: boolean } = {},
   ): Promise<ProductListResponse> {
+    const current = this.currentState()
     const response = await waitForCatalogResponse(
       this.page,
       this.categoryPage.categoryId(),
       { priceFrom: next.from, priceTo: next.to },
       trigger,
+      retypeOnReset
+        ? {
+            resetQuery: { priceFrom: current.from, priceTo: current.to },
+            // The reset re-mounts the filter form: type again only once it is interactive.
+            beforeRetrigger: async () => {
+              await this.categoryPage.waitForRender()
+              await this.categoryPage.waitUntilInteractive()
+            },
+          }
+        : {},
     )
     await this.page.waitForURL((url) => priceHashMatches(url.href, next), {
       timeout: TIMEOUT.CATALOG_RESPONSE,
