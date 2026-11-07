@@ -14,6 +14,8 @@ export class MobileFiltersPanel {
   readonly root: Locator
   readonly title: Locator
   readonly closeButton: Locator
+  /** Every button in the panel header (an empty one and the close icon, PB-14). */
+  readonly headerButtons: Locator
   readonly applyButton: Locator
   readonly clearButton: Locator
   /** Scope for accessibility scans of the open panel. */
@@ -26,6 +28,8 @@ export class MobileFiltersPanel {
     this.title = header.locator('[class~="ModalHeader__title"]')
     // The header has two buttons; the close icon is the last one (its name is the icon ligature).
     this.closeButton = header.getByRole('button').last()
+    // Not getByRole: the empty header button has zero height and must still be found (PB-14).
+    this.headerButtons = header.locator('button')
     this.applyButton = this.root.getByRole('button', { name: 'Застосувати', exact: true })
     this.clearButton = this.root.getByRole('button', { name: 'Очистити', exact: true })
   }

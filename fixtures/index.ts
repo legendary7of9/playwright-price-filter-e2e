@@ -24,7 +24,7 @@ export { productCounterText } from '../src/utils/ukrainianPlural'
 export { SORT_OPTIONS, type SortOption } from '../src/components/Sorting'
 export type { BrandChoice } from '../src/api/CatalogApi'
 export { countProducts } from '../src/api/schemas'
-export { PB_13 } from '../config/a11y'
+export { PB_13, PB_14 } from '../config/a11y'
 export { describeViolations, splitViolations, type AxeViolation } from '../src/utils/a11y'
 
 /** Scopes of the accessibility scans: the «Вартість» block (desktop) and the open Filter panel. */
