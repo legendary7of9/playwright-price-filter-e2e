@@ -1,0 +1,69 @@
+name: Stability
+
+# Manual only: repeats the suite to show it is not flaky. Keep repeat counts modest — the target
+# is a live production site.
+on:
+  workflow_dispatch:
+    inputs:
+      repeat_each:
+        description: How many times to repeat every test
+        type: number
+        default: 5
+      project:
+        description: Playwright project
+        type: choice
+        default: all
+        options: [all, desktop-chrome, mobile-android, mobile-ios]
+      grep:
+        description: Optional title/tag filter, e.g. "@smoke" or "PF-003"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stability
+  cancel-in-progress: false
+
+jobs:
+  stability:
+    name: Repeat x${{ inputs.repeat_each }} (${{ inputs.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run with --repeat-each
+        env:
+          CI: 'true'
+          REPEAT_EACH: ${{ inputs.repeat_each }}
+          PROJECT: ${{ inputs.project }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          args=(--repeat-each="$REPEAT_EACH" --retries=0)
+          if [ "$PROJECT" != "all" ]; then args+=(--project="$PROJECT"); fi
+          if [ -n "$GREP" ]; then args+=(--grep="$GREP"); fi
+          npx playwright test "${args[@]}"
+
+      - name: Build HTML report
+        if: ${{ !cancelled() }}
+        env:
+          # The test step already wrote the results table; do not write it twice.
+          GITHUB_STEP_SUMMARY: ''
+        run: npx playwright merge-reports --config playwright-config/merge.config.ts ./blob-report
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stability-report
+          path: playwright-report
+          retention-days: 14
