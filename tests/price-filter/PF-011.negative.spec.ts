@@ -7,6 +7,9 @@ import { buildPriceHash, categoriesUnderTest, expect, TAG, test } from '../../fi
  * link = category URL + "#price_from=abc". Asserts the assumed behaviour (no specification): the
  * existing category is still shown and no price chip appears. Observed 2026-11-07: the client
  * sends priceFrom=NaN, gets 422 and replaces the page with «Сторінка не знайдена!» (PB-02).
+ *
+ * The flow waits for the page to settle, not for a catalogue request, so a fix that simply stops
+ * sending the request makes this test pass and Playwright reports "expected to fail but passed".
  */
 const MALFORMED_VALUE = 'abc'
 
@@ -29,8 +32,12 @@ for (const category of categoriesUnderTest) {
         const hash = buildPriceHash({ from: MALFORMED_VALUE })
 
         await test.step(`Act: open the link ${priceData.category.path}${hash}`, async () => {
-          const status = await priceFilter.openLinkAsIs(priceData.category, hash)
-          log('product list status', status)
+          const { outcome, catalogStatuses } = await priceFilter.openLinkAsIs(
+            priceData.category,
+            hash,
+          )
+          log('settled outcome', outcome)
+          log('catalogue product-list statuses', catalogStatuses)
 
           await expect(categoryPage.notFoundHeading).toBeHidden()
           await expect(categoryPage.heading).toHaveText(priceData.category.title)

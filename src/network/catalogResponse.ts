@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Response } from '@playwright/test'
 
 import { TIMEOUT } from '../../config/timeouts'
 import { ProductListResponseSchema, type ProductListResponse } from '../api/schemas'
@@ -33,22 +33,37 @@ export async function waitForCatalogResponse(
   return ProductListResponseSchema.parse(await response.json())
 }
 
+/** Product-list responses of a category seen since tracking started. */
+export interface CatalogResponseTracker {
+  /** Statuses of the product-list responses received so far, in order. */
+  readonly statuses: readonly number[]
+  /** Resolves on the first product-list response (any query, any status); rejects on timeout. */
+  readonly firstResponse: Promise<number>
+  stop(): void
+}
+
 /**
- * Waits for the first product-list response of the category whatever its query and status. For
- * cases whose resulting state is not known in advance (a malformed link). Returns the status.
+ * Records the category's product-list responses in the background. For states whose outcome is
+ * not known in advance, e.g. a malformed link the client may or may not turn into a request.
  */
-export async function waitForAnyCatalogResponse(
-  page: Page,
-  categoryId: number,
-  trigger: () => Promise<unknown>,
-): Promise<number> {
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'GET' && isProductListUrl(response.url(), categoryId),
-    { timeout: TIMEOUT.CATALOG_RESPONSE },
-  )
-  responsePromise.catch(() => undefined)
-  await trigger()
-  const response = await responsePromise
-  return response.status()
+export function trackCatalogResponses(page: Page, categoryId: number): CatalogResponseTracker {
+  const statuses: number[] = []
+  const isCatalog = (response: Response): boolean =>
+    response.request().method() === 'GET' && isProductListUrl(response.url(), categoryId)
+  const onResponse = (response: Response): void => {
+    if (isCatalog(response)) statuses.push(response.status())
+  }
+  page.on('response', onResponse)
+  const firstResponse = (async () => {
+    const response = await page.waitForResponse(isCatalog, { timeout: TIMEOUT.CATALOG_RESPONSE })
+    return response.status()
+  })()
+  firstResponse.catch(() => undefined)
+  return {
+    statuses,
+    firstResponse,
+    stop() {
+      page.off('response', onResponse)
+    },
+  }
 }

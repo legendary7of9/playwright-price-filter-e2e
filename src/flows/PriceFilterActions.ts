@@ -4,7 +4,7 @@ import { PAGE_SIZE, type Category } from '../../config/categories'
 import { TIMEOUT } from '../../config/timeouts'
 import type { ProductListResponse } from '../api/schemas'
 import { SORT_OPTIONS, type SortOption } from '../components/Sorting'
-import { waitForAnyCatalogResponse, waitForCatalogResponse } from '../network/catalogResponse'
+import { trackCatalogResponses, waitForCatalogResponse } from '../network/catalogResponse'
 import type { CategoryPage } from '../pages/CategoryPage'
 import type { CatalogQuery } from '../utils/catalogQuery'
 import {
@@ -18,6 +18,13 @@ import {
   type PriceHashState,
 } from '../utils/priceHash'
 import { parsePresetLabel } from '../utils/priceParser'
+
+/** How the page settled after opening a link whose outcome is not known in advance. */
+export interface LinkOutcome {
+  readonly outcome: 'not-found' | 'category'
+  /** Statuses of the catalogue product-list responses, if the client made any request. */
+  readonly catalogStatuses: readonly number[]
+}
 
 /** A brand to tick: its option reference plus the name shown in the Brand group. */
 export interface BrandRef extends OptionRef {
@@ -270,16 +277,40 @@ export class PriceFilterActions {
   }
 
   /**
-   * "Open the link" for a link whose outcome is not known in advance (a malformed value): waits
-   * for the first product-list request the client makes for the hash, whatever its parameters and
-   * status, and for the page to render its reaction. Returns the response status.
+   * "Open the link" for a link whose outcome is not known in advance (a malformed value). Does not
+   * require the client to make a product-list request. The page settles into one of its outcomes:
+   *
+   * - the 404 page («Сторінка не знайдена!») becomes visible, or
+   * - a product-list response for the category arrives (any query, any status) and is rendered;
+   *   the outcome is then read from the page, or
+   * - neither happens within the catalogue-response window: the client did not act on the hash,
+   *   so nothing replaces the server-rendered category.
+   *
+   * The page offers no signal for "the client decided not to request" (measured 2026-11-07: the
+   * hash request starts 0.4–0.7 s after hydration, among continuous React commits), so that last
+   * branch is bounded by TIMEOUT.CATALOG_RESPONSE. It is only reached when the client sends no
+   * request at all; with a request or a 404 the flow returns as soon as the page reacts.
    */
-  async openLinkAsIs(category: Category, hash: string): Promise<number> {
-    const status = await waitForAnyCatalogResponse(this.page, category.id, () =>
-      this.page.goto(`${category.path}${hash}`, { timeout: TIMEOUT.NAVIGATION }),
-    )
-    await this.categoryPage.waitForRender()
-    return status
+  async openLinkAsIs(category: Category, hash: string): Promise<LinkOutcome> {
+    const tracker = trackCatalogResponses(this.page, category.id)
+    try {
+      await this.page.goto(`${category.path}${hash}`, { timeout: TIMEOUT.NAVIGATION })
+      const notFound = this.categoryPage.notFoundHeading
+        .waitFor({ state: 'visible', timeout: TIMEOUT.CATALOG_RESPONSE })
+        .then(() => 'not-found' as const)
+      const answered = tracker.firstResponse.then(() => 'answered' as const)
+      notFound.catch(() => undefined)
+      const first = await Promise.any([notFound, answered]).catch(() => 'no-request' as const)
+      if (first === 'answered') {
+        await this.categoryPage.waitForRender()
+      }
+      const outcome = (await this.categoryPage.notFoundHeading.isVisible())
+        ? 'not-found'
+        : 'category'
+      return { outcome, catalogStatuses: [...tracker.statuses] }
+    } finally {
+      tracker.stop()
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
