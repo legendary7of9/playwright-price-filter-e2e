@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { TIMEOUT } from '../../config/timeouts'
 import { ProductListResponseSchema, type ProductListResponse } from '../api/schemas'
-import { matchesCatalogQuery, type CatalogQuery } from '../utils/catalogQuery'
+import { isProductListUrl, matchesCatalogQuery, type CatalogQuery } from '../utils/catalogQuery'
 
 /**
  * Synchronisation contract (docs/test-cases.md §1.2): a price state counts as applied when the
@@ -31,4 +31,24 @@ export async function waitForCatalogResponse(
     throw new Error(`Catalogue product list answered ${response.status()}: ${response.url()}`)
   }
   return ProductListResponseSchema.parse(await response.json())
+}
+
+/**
+ * Waits for the first product-list response of the category whatever its query and status. For
+ * cases whose resulting state is not known in advance (a malformed link). Returns the status.
+ */
+export async function waitForAnyCatalogResponse(
+  page: Page,
+  categoryId: number,
+  trigger: () => Promise<unknown>,
+): Promise<number> {
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' && isProductListUrl(response.url(), categoryId),
+    { timeout: TIMEOUT.CATALOG_RESPONSE },
+  )
+  responsePromise.catch(() => undefined)
+  await trigger()
+  const response = await responsePromise
+  return response.status()
 }

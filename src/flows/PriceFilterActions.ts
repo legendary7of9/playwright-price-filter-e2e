@@ -1,13 +1,28 @@
 import type { Locator, Page } from '@playwright/test'
 
-import type { Category } from '../../config/categories'
+import { PAGE_SIZE, type Category } from '../../config/categories'
 import { TIMEOUT } from '../../config/timeouts'
 import type { ProductListResponse } from '../api/schemas'
 import { SORT_OPTIONS, type SortOption } from '../components/Sorting'
-import { waitForCatalogResponse } from '../network/catalogResponse'
+import { waitForAnyCatalogResponse, waitForCatalogResponse } from '../network/catalogResponse'
 import type { CategoryPage } from '../pages/CategoryPage'
-import { priceHashMatches, readPriceHash, type PriceHashState } from '../utils/priceHash'
+import type { CatalogQuery } from '../utils/catalogQuery'
+import {
+  hashHasOption,
+  hashParam,
+  hasNoHash,
+  priceHashMatches,
+  readOptionFilters,
+  readPriceHash,
+  type OptionRef,
+  type PriceHashState,
+} from '../utils/priceHash'
 import { parsePresetLabel } from '../utils/priceParser'
+
+/** A brand to tick: its option reference plus the name shown in the Brand group. */
+export interface BrandRef extends OptionRef {
+  readonly name: string
+}
 
 /**
  * Act layer for the price filter. Each public method is one verb of the platform-neutral
@@ -85,12 +100,17 @@ export class PriceFilterActions {
     }
   }
 
-  /** "Open the price fields": scroll to «Вартість» (desktop) or open the panel first (mobile). */
-  async openPriceFields(): Promise<void> {
+  /** Mobile: taps «Фільтр» unless the panel is already open. No-op on desktop. */
+  async openFilterPanel(): Promise<void> {
     if (this.isMobile && !(await this.categoryPage.mobileFilters.root.isVisible())) {
       await this.categoryPage.mobileFilters.openButton.click()
       await this.categoryPage.mobileFilters.root.waitFor({ state: 'visible' })
     }
+  }
+
+  /** "Open the price fields": scroll to «Вартість» (desktop) or open the panel first (mobile). */
+  async openPriceFields(): Promise<void> {
+    await this.openFilterPanel()
     const { toggle, minInput } = this.categoryPage.priceFilter
     await toggle.scrollIntoViewIfNeeded()
     if (!(await minInput.isVisible())) {
@@ -128,7 +148,7 @@ export class PriceFilterActions {
     const { sorting } = this.categoryPage
     const sort = SORT_OPTIONS[option].hash
     const current = this.currentState()
-    return waitForCatalogResponse(
+    const response = await waitForCatalogResponse(
       this.page,
       this.categoryPage.categoryId(),
       { priceFrom: current.from, priceTo: current.to, sort },
@@ -137,16 +157,129 @@ export class PriceFilterActions {
         await sorting.option(option).click()
       },
     )
+    await this.page.waitForURL((url) => hashParam(url.href, 'sort') === sort, {
+      timeout: TIMEOUT.CATALOG_RESPONSE,
+    })
+    return response
   }
 
-  /** "Open the link": navigates to the category with a hash and waits for the filtered list. */
-  async openLink(category: Category, hash: string, expected: PriceHashState): Promise<void> {
-    await waitForCatalogResponse(
+  /**
+   * "Tick a brand": the brand row in the Brand group (desktop column / mobile panel, then
+   * «Застосувати»). The brand applies at once on both platforms; waits for the list with the
+   * current price state plus the brand.
+   */
+  async tickBrand(brand: BrandRef): Promise<ProductListResponse> {
+    await this.openFilterPanel()
+    const current = this.currentState()
+    const filters = readOptionFilters(this.page.url())
+    const group = String(brand.groupId)
+    const expected: CatalogQuery = {
+      priceFrom: current.from,
+      priceTo: current.to,
+      filters: { ...filters, [group]: [...(filters[group] ?? []), String(brand.id)] },
+    }
+    const row = this.categoryPage.brandFilter.option(brand.name)
+    const response = await waitForCatalogResponse(
+      this.page,
+      this.categoryPage.categoryId(),
+      expected,
+      () => row.click(),
+    )
+    await this.page.waitForURL((url) => hashHasOption(url.href, brand), {
+      timeout: TIMEOUT.CATALOG_RESPONSE,
+    })
+    if (this.isMobile) {
+      await this.closePanelWith(this.categoryPage.mobileFilters.applyButton)
+    }
+    return response
+  }
+
+  /** Desktop «Зняти фільтри»: removes every filter; waits for the unfiltered list and bare URL. */
+  async removeAllFilters(): Promise<ProductListResponse> {
+    if (this.isMobile) {
+      throw new Error('«Зняти фільтри» exists only on desktop; use clearAllInPanel on mobile')
+    }
+    const response = await waitForCatalogResponse(
+      this.page,
+      this.categoryPage.categoryId(),
+      { priceFrom: null, priceTo: null, filters: null },
+      () => this.categoryPage.selectedFilters.clearAllButton.click(),
+    )
+    await this.page.waitForURL((url) => hasNoHash(url.href), { timeout: TIMEOUT.CATALOG_RESPONSE })
+    return response
+  }
+
+  /** "Go to page N" with the page numbers under the grid; keeps the current price state. */
+  async goToPage(pageNumber: number): Promise<ProductListResponse> {
+    const current = this.currentState()
+    const offset = (pageNumber - 1) * PAGE_SIZE
+    const response = await waitForCatalogResponse(
+      this.page,
+      this.categoryPage.categoryId(),
+      { priceFrom: current.from, priceTo: current.to, offset },
+      () => this.categoryPage.pagination.pageNumber(pageNumber).click(),
+    )
+    await this.page.waitForURL((url) => hashParam(url.href, 'offset') === String(offset), {
+      timeout: TIMEOUT.CATALOG_RESPONSE,
+    })
+    return response
+  }
+
+  /**
+   * «Показати ще»: appends the next page to the grid. The URL is not updated (PB-10), so the
+   * only signal is the product-list response for the next offset.
+   */
+  async showMore(): Promise<ProductListResponse> {
+    const current = this.currentState()
+    const offset = Number(hashParam(this.page.url(), 'offset') ?? 0) + PAGE_SIZE
+    return waitForCatalogResponse(
+      this.page,
+      this.categoryPage.categoryId(),
+      { priceFrom: current.from, priceTo: current.to, offset },
+      () => this.categoryPage.pagination.showMoreButton.click(),
+    )
+  }
+
+  /** Browser Back to a previous price state; waits until that state is applied again. */
+  async goBack(expected: PriceHashState): Promise<ProductListResponse> {
+    return this.applyState(expected, () => this.page.goBack())
+  }
+
+  /** Browser Forward to a later price state; waits until that state is applied again. */
+  async goForward(expected: PriceHashState): Promise<ProductListResponse> {
+    return this.applyState(expected, () => this.page.goForward())
+  }
+
+  /**
+   * "Open the link": navigates to the category with a hash and waits for the filtered list
+   * (the server renders the unfiltered list first; the client then loads the hash state).
+   * `extra` names other parameters of the final state, e.g. the brand filter.
+   */
+  async openLink(
+    category: Category,
+    hash: string,
+    expected: PriceHashState,
+    extra: Omit<CatalogQuery, 'priceFrom' | 'priceTo'> = {},
+  ): Promise<ProductListResponse> {
+    return waitForCatalogResponse(
       this.page,
       category.id,
-      { priceFrom: expected.from, priceTo: expected.to },
+      { ...extra, priceFrom: expected.from, priceTo: expected.to },
       () => this.categoryPage.open(category, hash),
     )
+  }
+
+  /**
+   * "Open the link" for a link whose outcome is not known in advance (a malformed value): waits
+   * for the first product-list request the client makes for the hash, whatever its parameters and
+   * status, and for the page to render its reaction. Returns the response status.
+   */
+  async openLinkAsIs(category: Category, hash: string): Promise<number> {
+    const status = await waitForAnyCatalogResponse(this.page, category.id, () =>
+      this.page.goto(`${category.path}${hash}`, { timeout: TIMEOUT.NAVIGATION }),
+    )
+    await this.categoryPage.waitForRender()
+    return status
   }
 
   // ---------------------------------------------------------------------------------------------
