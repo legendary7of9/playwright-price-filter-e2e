@@ -82,3 +82,8 @@ export type FiltersResponse = z.infer<typeof FiltersResponseSchema>
 export function isProduct(item: z.infer<typeof ProductListItemSchema>): item is ProductItem {
   return item.type === 'product'
 }
+
+/** Number of regular products (priced and out of stock) in a product-list response. */
+export function countProducts(response: ProductListResponse): number {
+  return response.products.filter(isProduct).length
+}
