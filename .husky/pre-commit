@@ -1,0 +1,4 @@
+# Fast checks on staged files, then a project-wide type check (seconds).
+# The full gate (`npm run validate`) runs in CI.
+npx lint-staged
+npm run --silent typecheck

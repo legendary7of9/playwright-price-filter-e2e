@@ -1,0 +1,56 @@
+{
+  "name": "makeup-price-filter-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright + TypeScript UI tests for the price filter on a makeup.com.ua category page (desktop and mobile).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:desktop": "playwright test --project=desktop-chrome",
+    "test:mobile": "playwright test --project=mobile-android --project=mobile-ios",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:a11y": "A11Y=1 playwright test",
+    "test:unit": "vitest run",
+    "test:stability": "playwright test --repeat-each=5",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "deps": "depcruise config src fixtures tests playwright-config --config .dependency-cruiser.cjs",
+    "validate": "npm run format:check && npm run lint && npm run typecheck && npm run deps && npm run test:unit",
+    "report": "playwright show-report",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,mts,mjs}": [
+      "eslint --max-warnings=0 --fix",
+      "prettier --write"
+    ],
+    "*.{cjs,json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@commitlint/cli": "20.5.3",
+    "@commitlint/config-conventional": "20.5.3",
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.0",
+    "@types/node": "20.19.43",
+    "dependency-cruiser": "17.4.3",
+    "dotenv": "18.0.9",
+    "eslint": "9.39.5",
+    "eslint-plugin-playwright": "2.12.2",
+    "husky": "9.1.7",
+    "lint-staged": "16.4.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "4.1.12",
+    "zod": "4.6.7"
+  }
+}

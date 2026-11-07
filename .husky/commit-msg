@@ -1,0 +1,2 @@
+# Conventional Commits, e.g. "feat(filter): add price filter flow".
+npx --no -- commitlint --edit "$1"
