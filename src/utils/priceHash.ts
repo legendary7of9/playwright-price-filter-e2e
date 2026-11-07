@@ -36,3 +36,53 @@ export function buildPriceHash(state: { from?: number | string; to?: number | st
   if (state.to !== undefined) params.push(`price_to=${state.to}`)
   return params.length === 0 ? '' : `#${params.join('&')}`
 }
+
+/** An option of the Brand group (or any option filter): group id + option id. */
+export interface OptionRef {
+  readonly groupId: number
+  readonly id: number
+}
+
+/** Hash parameter the site writes for a ticked option: "o[2243][]=23671". */
+export function optionHashParam(option: OptionRef): string {
+  return `o[${option.groupId}][]=${option.id}`
+}
+
+/** Hash for a price state plus ticked options, in the order the site writes them. */
+export function buildFilterHash(state: {
+  from?: number
+  to?: number
+  options?: readonly OptionRef[]
+}): string {
+  const price = buildPriceHash(state).replace(/^#/, '')
+  const parts = [price, ...(state.options ?? []).map(optionHashParam)].filter(Boolean)
+  return parts.length === 0 ? '' : `#${parts.join('&')}`
+}
+
+/** True when the URL hash contains the option, whatever the other parameters and their order. */
+export function hashHasOption(url: string, option: OptionRef): boolean {
+  return hashParams(url).getAll(`o[${option.groupId}][]`).includes(String(option.id))
+}
+
+/** Value of one hash parameter, or null when absent. */
+export function hashParam(url: string, name: string): string | null {
+  return hashParams(url).get(name)
+}
+
+/** True when the URL has no hash at all (or an empty one). */
+export function hasNoHash(url: string): boolean {
+  const hashIndex = url.indexOf('#')
+  return hashIndex === -1 || hashIndex === url.length - 1
+}
+
+/** Ticked options from the hash ("o[2243][]=1&o[2243][]=2" → {"2243": ["1", "2"]}). */
+export function readOptionFilters(url: string): Record<string, string[]> {
+  const filters: Record<string, string[]> = {}
+  for (const [key, value] of hashParams(url)) {
+    const match = /^o\[(\d+)\]\[\]$/.exec(key)
+    if (match?.[1]) {
+      ;(filters[match[1]] ??= []).push(value)
+    }
+  }
+  return filters
+}

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import { matchesCatalogQuery } from '../../src/utils/catalogQuery'
 import { isBlockedUrl } from '../../src/utils/hosts'
-import { buildPriceHash, priceHashMatches, readPriceHash } from '../../src/utils/priceHash'
+import {
+  buildFilterHash,
+  buildPriceHash,
+  hashHasOption,
+  hasNoHash,
+  readOptionFilters,
+  priceHashMatches,
+  readPriceHash,
+} from '../../src/utils/priceHash'
 import { productCounterText } from '../../src/utils/ukrainianPlural'
 
 const CATEGORY = 'https://makeup.com.ua/ua/categorys/3/'
@@ -30,7 +38,48 @@ describe('price hash', () => {
   })
 })
 
+describe('filter hash', () => {
+  const brand = { groupId: 2243, id: 23671 }
+
+  it('appends ticked options after the price bounds', () => {
+    expect(buildFilterHash({ from: 500, to: 750, options: [brand] })).toBe(
+      '#price_from=500&price_to=750&o[2243][]=23671',
+    )
+    expect(buildFilterHash({ options: [brand] })).toBe('#o[2243][]=23671')
+  })
+
+  it('finds an option in any position', () => {
+    expect(hashHasOption(`${CATEGORY}#sort=priceAsc&o[2243][]=23671&price_from=5`, brand)).toBe(
+      true,
+    )
+    expect(hashHasOption(`${CATEGORY}#o[2243][]=1`, brand)).toBe(false)
+  })
+
+  it('reads ticked options grouped by filter group', () => {
+    expect(readOptionFilters(`${CATEGORY}#price_from=5&o[2243][]=1&o[2243][]=2&o[7][]=3`)).toEqual({
+      '2243': ['1', '2'],
+      '7': ['3'],
+    })
+    expect(readOptionFilters(`${CATEGORY}#price_from=5`)).toEqual({})
+  })
+
+  it('detects a URL without a hash', () => {
+    expect(hasNoHash(CATEGORY)).toBe(true)
+    expect(hasNoHash(`${CATEGORY}#`)).toBe(true)
+    expect(hasNoHash(`${CATEGORY}#price_from=1`)).toBe(false)
+  })
+})
+
 describe('matchesCatalogQuery', () => {
+  it('compares option filters regardless of order', () => {
+    const filters = encodeURIComponent('{"2243":["2","1"]}')
+    const url = `${API}/products/?filters=${filters}&priceFrom=500&offset=0`
+    expect(matchesCatalogQuery(url, 3, { filters: { '2243': ['1', '2'] } })).toBe(true)
+    expect(matchesCatalogQuery(url, 3, { filters: { '2243': ['1'] } })).toBe(false)
+    expect(matchesCatalogQuery(url, 3, { filters: null })).toBe(false)
+    expect(matchesCatalogQuery(`${API}/products/?offset=0`, 3, { filters: null })).toBe(true)
+  })
+
   it('matches the product list for exactly the expected bounds', () => {
     const url = `${API}/products/?priceFrom=500&priceTo=750&offset=0`
     expect(matchesCatalogQuery(url, 3, { priceFrom: 500, priceTo: 750 })).toBe(true)
