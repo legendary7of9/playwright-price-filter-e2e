@@ -5,27 +5,28 @@ I found these items while preparing the test task (UI tests for the price filter
 - **Found:** 2026-11-07. **Re-checked live:** 2026-11-07.
 - **Environment:** production https://makeup.com.ua/ua/, signed-out visitor, cookie notice not accepted.
   - Desktop: Chromium (Playwright), 1440×900.
-  - Mobile: the same browser resized to 390×844. The tool used for the investigation (Playwright MCP) could not change the user agent, so "mobile" means a mobile viewport with a desktop user agent. Mobile items still need confirming with real device emulation (Playwright `Pixel 7` / `iPhone 13`).
+  - Mobile: the same browser resized to 390×844. The tool used for the investigation (Playwright MCP) could not change the user agent, so "mobile" means a mobile viewport with a desktop user agent. Mobile items still need confirming with real device emulation (Playwright `Pixel 7` / `iPhone 13`). PB-02, PB-03 and PB-05 were since confirmed by the automated suite with real device emulation (`Pixel 7` in Chromium, `iPhone 13` in WebKit) in both categories on 2026-11-07; PB-14 was found that way.
 - **Categories:** «Парфумерія» `/ua/categorys/3/` (price range 26–70300 ₴) and «Косметика для обличчя» `/ua/categorys/20273/`.
 - Test-case ids (PF-xxx) refer to [test-cases.md](test-cases.md).
 
 ## Summary
 
-| ID              | Title                                                                      | Proposed severity | Status (re-check 2026-11-07)                    | Related test case(s)                                        |
-| --------------- | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------- | ----------------------------------------------------------- |
-| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible                                    | every in-range check (PF-001…PF-006, PF-014, PF-016…PF-019) |
-| [PB-02](#pb-02) | Non-numeric price in the link shows «Сторінка не знайдена!»                | Major             | Reproducible (desktop + mobile viewport)        | PF-011 (`test.fail`)                                        |
-| [PB-03](#pb-03) | Inverted range («Від» > «До») lists products that contradict the chip      | Minor             | Reproducible                                    | PF-008 (`test.fail`)                                        |
-| [PB-04](#pb-04) | «До» below the category's lowest price still returns products              | Minor             | Reproducible                                    | PF-008 (description)                                        |
-| [PB-05](#pb-05) | Typed decimal "5.5" becomes 55                                             | Minor             | Reproducible                                    | PF-010 (`test.fail`)                                        |
-| [PB-06](#pb-06) | A letter typed into a price field wipes the whole field                    | Minor             | Reproducible                                    | PF-009                                                      |
-| [PB-07](#pb-07) | Negative price accepted via the link                                       | Trivial           | Reproducible                                    | —                                                           |
-| [PB-08](#pb-08) | Selected preset is not indicated                                           | Minor             | Reproducible                                    | PF-004                                                      |
-| [PB-09](#pb-09) | Empty result has no message                                                | Minor             | Reproducible (desktop + mobile viewport)        | PF-007                                                      |
-| [PB-10](#pb-10) | «Показати ще» does not update the URL                                      | Minor             | Reproducible                                    | PF-017                                                      |
-| [PB-11](#pb-11) | Count with a minimum of 1 is higher than the unfiltered count              | Trivial           | Reproducible (difference changed from +1 to +2) | —                                                           |
-| [PB-12](#pb-12) | Cookie notice covers «Очистити» / «Застосувати» in the mobile Filter panel | Minor             | Reproducible (mobile viewport)                  | PF-021, PF-022 (fixture dismisses the notice)               |
-| [PB-13](#pb-13) | Price fields have no accessible name                                       | Minor             | Reproducible                                    | —                                                           |
+| ID              | Title                                                                      | Proposed severity | Status (re-check 2026-11-07)                                                                                | Related test case(s)                                        |
+| --------------- | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible                                                                                                | every in-range check (PF-001…PF-006, PF-014, PF-016…PF-019) |
+| [PB-02](#pb-02) | Non-numeric price in the link shows «Сторінка не знайдена!»                | Major             | Reproducible (desktop); confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07) | PF-011 (`test.fail`)                                        |
+| [PB-03](#pb-03) | Inverted range («Від» > «До») lists products that contradict the chip      | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-008 (`test.fail`)                                        |
+| [PB-04](#pb-04) | «До» below the category's lowest price still returns products              | Minor             | Reproducible                                                                                                | PF-008 (description)                                        |
+| [PB-05](#pb-05) | Typed decimal "5.5" becomes 55                                             | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-010 (`test.fail`)                                        |
+| [PB-06](#pb-06) | A letter typed into a price field wipes the whole field                    | Minor             | Reproducible                                                                                                | PF-009                                                      |
+| [PB-07](#pb-07) | Negative price accepted via the link                                       | Trivial           | Reproducible                                                                                                | —                                                           |
+| [PB-08](#pb-08) | Selected preset is not indicated                                           | Minor             | Reproducible                                                                                                | PF-004                                                      |
+| [PB-09](#pb-09) | Empty result has no message                                                | Minor             | Reproducible (desktop + mobile viewport)                                                                    | PF-007                                                      |
+| [PB-10](#pb-10) | «Показати ще» does not update the URL                                      | Minor             | Reproducible                                                                                                | PF-017                                                      |
+| [PB-11](#pb-11) | Count with a minimum of 1 is higher than the unfiltered count              | Trivial           | Reproducible (difference changed from +1 to +2)                                                             | —                                                           |
+| [PB-12](#pb-12) | Cookie notice covers «Очистити» / «Застосувати» in the mobile Filter panel | Minor             | Reproducible (mobile viewport)                                                                              | PF-021, PF-022 (fixture dismisses the notice)               |
+| [PB-13](#pb-13) | Price fields have no accessible name                                       | Minor             | Reproducible                                                                                                | a11y spec (`test.fail`, `npm run test:a11y`)                |
+| [PB-14](#pb-14) | Mobile filter panel header has an empty focusable button                   | Minor             | Reproducible (Pixel 7 and iPhone 13 device emulation)                                                       | a11y spec (`test.fail`, `npm run test:a11y`)                |
 
 Severity scale: Blocker / Critical / Major / Minor / Trivial. These are proposals only; the product team owns the final call.
 
@@ -626,11 +627,56 @@ Can the labels be connected to the inputs (and test ids added)?
 
 ### Impact on automation
 
-None, but tests must locate the fields by their container rather than by label.
+Tests locate the fields by their container rather than by label. The accessibility spec (`npm run test:a11y`) treats these two inputs as known PB-13 nodes and asserts the assumed behaviour in a separate `test.fail` test.
 
 ### Evidence
 
 - Accessibility snapshot of the `PriceSelector__fields` block, 2026-11-07.
+
+---
+
+<a id="pb-14"></a>
+
+## PB-14 — Mobile filter panel header has an empty focusable button
+
+### Summary
+
+The header of the mobile «Фільтр» panel contains two buttons. The first one has no text, no icon and no `aria-label`, and is 16×0 px, so it is invisible but still a focusable button. Screen readers announce it as an unnamed "button", and keyboard users land on it.
+
+### Environment
+
+Playwright device emulation: `mobile-android` (Chromium, `Pixel 7`) and `mobile-ios` (WebKit, `iPhone 13`). Categories «Парфумерія» and «Косметика для обличчя». Found by the accessibility scan (axe-core, WCAG 2.0/2.1 A and AA) on 2026-11-07; re-checked 2026-11-07.
+
+### Steps to Reproduce
+
+1. Open https://makeup.com.ua/ua/categorys/3/ on a phone (or with device emulation).
+2. Tap «Фільтр».
+3. Inspect the buttons in the panel header (`ModalHeader__header`), or run axe on the open panel.
+
+### Expected (assumed — no specification)
+
+Every button in the panel header has an accessible name (WCAG 4.1.2 Name, Role, Value), or an element that is not meant to be used is not rendered as a button (removed, or hidden from assistive technology and taken out of the tab order). Why we assume this: the button has no visible content and no action a user could expect from it.
+
+### Actual
+
+- First header button: `<button class="Button__button ModalHeader__button" type="button"></button>`, size 16×0 px, `display: flex`, `visibility: visible`; axe rule `button-name` (critical).
+- Note (same header, not a separate possible bug): the close button's accessible name is the icon-font ligature `makeup-close-light-outline`, so a screen reader reads out the icon name instead of "Закрити". axe does not report it, because the name is not empty.
+
+### Proposed severity
+
+Minor — accessibility; no impact for sighted mouse or touch users.
+
+### Bug or by design?
+
+Is the empty button a placeholder (for example a "back" slot used by other modals)? If so, can it be left out when empty, and can the close button get a proper name?
+
+### Impact on automation
+
+The accessibility spec treats this node as known PB-14 in the panel scan, and a mobile-only `test.fail` test asserts that every button in the panel header has an accessible name.
+
+### Evidence
+
+- axe result of the open panel (`axe-results.json` attached to the a11y scan test), rule `button-name`, node `ModalHeader__button`.
 
 ---
 
