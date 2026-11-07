@@ -3,6 +3,7 @@ import { expect as baseExpect, type Page } from '@playwright/test'
 import type { CardSnapshot } from '../components/ProductCard'
 import type { ProductGrid } from '../components/ProductGrid'
 import { isWithinRange } from '../data/priceRange'
+import { orderBreaks } from '../data/selection'
 import { readPriceHash, priceHashMatches, type PriceHashState } from '../utils/priceHash'
 import { tryParsePrice } from '../utils/priceParser'
 
@@ -111,6 +112,48 @@ export const expect = baseExpect.extend({
       return header + summary + list
     }
     return { pass, message, name, expected: range, actual: check.offenders }
+  },
+
+  /**
+   * Priced cards appear in non-decreasing price order (sort «Від найдешевших»). Out-of-stock cards
+   * have no price and are skipped. Every break in the order is listed with both cards.
+   */
+  async toHavePricesInAscendingOrder(grid: ProductGrid, options?: { timeout?: number }) {
+    const name = 'toHavePricesInAscendingOrder'
+    let priced: { title: string; price: number }[] = []
+    let breaks: ReturnType<typeof orderBreaks> = []
+    const read = async (): Promise<boolean> => {
+      priced = (await grid.readCards()).flatMap((card) => {
+        const price = tryParsePrice(card.currentPriceText)
+        return price === null ? [] : [{ title: card.title, price }]
+      })
+      breaks = orderBreaks(priced.map((card) => card.price))
+      return priced.length > 0 && breaks.length === 0
+    }
+    try {
+      await baseExpect.poll(read, { timeout: options?.timeout ?? this.timeout }).toBe(!this.isNot)
+    } catch {
+      // Fall through: the last observed state is reported below.
+    }
+    const pass = priced.length > 0 && breaks.length === 0
+    const message = (): string => {
+      const header = `${this.utils.matcherHint(name, 'grid', '', { isNot: this.isNot })}\n\n`
+      const summary =
+        `Expected priced cards${this.isNot ? ' not' : ''} to be in non-decreasing price order.\n` +
+        `Priced cards: ${priced.length}.`
+      const list = breaks
+        .map((b) => {
+          const previous = priced[b.position - 2]
+          const current = priced[b.position - 1]
+          return (
+            `#${b.position - 1} "${previous?.title ?? ''}" ${b.previous} > ` +
+            `#${b.position} "${current?.title ?? ''}" ${b.current}`
+          )
+        })
+        .join('\n  ')
+      return header + summary + (list ? `\nOrder breaks (${breaks.length}):\n  ${list}` : '')
+    }
+    return { pass, message, name, expected: 'non-decreasing', actual: breaks }
   },
 
   async toHavePriceHash(page: Page, expected: PriceHashState, options?: { timeout?: number }) {
