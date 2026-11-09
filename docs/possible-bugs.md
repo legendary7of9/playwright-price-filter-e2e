@@ -11,22 +11,22 @@ I found these items while preparing the test task (UI tests for the price filter
 
 ## Summary
 
-| ID              | Title                                                                      | Proposed severity | Status (re-check 2026-11-07)                                                                                | Related test case(s)                                        |
-| --------------- | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible                                                                                                | every in-range check (PF-001…PF-006, PF-014, PF-016…PF-019) |
-| [PB-02](#pb-02) | Non-numeric price in the link shows «Сторінка не знайдена!»                | Major             | Reproducible (desktop); confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07) | PF-011 (`test.fail`)                                        |
-| [PB-03](#pb-03) | Inverted range («Від» > «До») lists products that contradict the chip      | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-008 (`test.fail`)                                        |
-| [PB-04](#pb-04) | «До» below the category's lowest price still returns products              | Minor             | Reproducible                                                                                                | PF-008 (description)                                        |
-| [PB-05](#pb-05) | Typed decimal "5.5" becomes 55                                             | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-010 (`test.fail`)                                        |
-| [PB-06](#pb-06) | A letter typed into a price field wipes the whole field                    | Minor             | Reproducible                                                                                                | PF-009                                                      |
-| [PB-07](#pb-07) | Negative price accepted via the link                                       | Trivial           | Reproducible                                                                                                | —                                                           |
-| [PB-08](#pb-08) | Selected preset is not indicated                                           | Minor             | Reproducible                                                                                                | PF-004                                                      |
-| [PB-09](#pb-09) | Empty result has no message                                                | Minor             | Reproducible (desktop + mobile viewport)                                                                    | PF-007                                                      |
-| [PB-10](#pb-10) | «Показати ще» does not update the URL                                      | Minor             | Reproducible                                                                                                | PF-017                                                      |
-| [PB-11](#pb-11) | Count with a minimum of 1 is higher than the unfiltered count              | Trivial           | Reproducible (difference changed from +1 to +2)                                                             | —                                                           |
-| [PB-12](#pb-12) | Cookie notice covers «Очистити» / «Застосувати» in the mobile Filter panel | Minor             | Reproducible (mobile viewport)                                                                              | PF-021, PF-022 (fixture dismisses the notice)               |
-| [PB-13](#pb-13) | Price fields have no accessible name                                       | Minor             | Reproducible                                                                                                | a11y spec (`test.fail`, `npm run test:a11y`)                |
-| [PB-14](#pb-14) | Mobile filter panel header has an empty focusable button                   | Minor             | Reproducible (Pixel 7 and iPhone 13 device emulation)                                                       | a11y spec (`test.fail`, `npm run test:a11y`)                |
+| ID              | Title                                                                      | Proposed severity | Status (re-check 2026-11-07)                                                                                | Related test case(s)                                                      |
+| --------------- | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible; second instance 2026-11-09 (gift-sample price, 1000–5000)                                     | every in-range check (explained outliers recorded, unexplained ones fail) |
+| [PB-02](#pb-02) | Non-numeric price in the link shows «Сторінка не знайдена!»                | Major             | Reproducible (desktop); confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07) | PF-011 (`test.fail`)                                                      |
+| [PB-03](#pb-03) | Inverted range («Від» > «До») lists products that contradict the chip      | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-008 (`test.fail`)                                                      |
+| [PB-04](#pb-04) | «До» below the category's lowest price still returns products              | Minor             | Reproducible                                                                                                | PF-008 (description)                                                      |
+| [PB-05](#pb-05) | Typed decimal "5.5" becomes 55                                             | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-010 (`test.fail`)                                                      |
+| [PB-06](#pb-06) | A letter typed into a price field wipes the whole field                    | Minor             | Reproducible                                                                                                | PF-009                                                                    |
+| [PB-07](#pb-07) | Negative price accepted via the link                                       | Trivial           | Reproducible                                                                                                | —                                                                         |
+| [PB-08](#pb-08) | Selected preset is not indicated                                           | Minor             | Reproducible                                                                                                | PF-004                                                                    |
+| [PB-09](#pb-09) | Empty result has no message                                                | Minor             | Reproducible (desktop + mobile viewport)                                                                    | PF-007                                                                    |
+| [PB-10](#pb-10) | «Показати ще» does not update the URL                                      | Minor             | Reproducible                                                                                                | PF-017                                                                    |
+| [PB-11](#pb-11) | Count with a minimum of 1 is higher than the unfiltered count              | Trivial           | Reproducible (difference changed from +1 to +2)                                                             | —                                                                         |
+| [PB-12](#pb-12) | Cookie notice covers «Очистити» / «Застосувати» in the mobile Filter panel | Minor             | Reproducible (mobile viewport)                                                                              | PF-021, PF-022 (fixture dismisses the notice)                             |
+| [PB-13](#pb-13) | Price fields have no accessible name                                       | Minor             | Reproducible                                                                                                | a11y spec (`test.fail`, `npm run test:a11y`)                              |
+| [PB-14](#pb-14) | Mobile filter panel header has an empty focusable button                   | Minor             | Reproducible (Pixel 7 and iPhone 13 device emulation)                                                       | a11y spec (`test.fail`, `npm run test:a11y`)                              |
 
 Severity scale: Blocker / Critical / Major / Minor / Trivial. These are proposals only; the product team owns the final call.
 
@@ -38,7 +38,7 @@ Severity scale: Blocker / Critical / Major / Minor / Trivial. These are proposal
 
 ### Summary
 
-With the range 500–750 ₴ applied, the first page lists a card priced 980 ₴ (old price 1371 ₴). None of that product's variants is priced inside the range, so this is either stale product data or a filter-index defect. We cannot tell which from the outside.
+With the range 500–750 ₴ applied, the first page lists a card priced 980 ₴ (old price 1371 ₴). None of that product's variants is priced inside the range, so this is either stale product data or a filter-index defect. We cannot tell which from the outside. A second instance on 2026-11-09 (a 10473 ₴ card in 1000–5000) is explained by a price the card does not show: the product's gift sample (1390 ₴).
 
 ### Environment
 
@@ -62,23 +62,39 @@ Every priced card shows a current price from 500 to 750 ₴. Why we assume this:
 
 The 10th card is «Banderas King of Seduction» (`/ua/product/129533/`) at **980 ₴**. Its variants, according to the product data: 50ml 980, 100ml 803, 100ml 1105, 200ml 1082, 200ml 1156. None is within 500–750. The same card also appears for 500–800.
 
+### Second instance (2026-11-09)
+
+Found by CI (GitHub Actions run 42586318508, PF-004 on «Парфумерія», preset 1000–5000; all three projects and the retry). The result lists «Tiziana Terenzi Kirke» (`/ua/product/267819/`) at **10473 ₴** (old 11076 ₴). Its product data (`GET /shop/v1/products/267819/`):
+
+- 100ml: 10473, in stock;
+- 50ml (`notAvailableVariants`): price 0, not in stock;
+- `promoSample` «ПРОБНИК У ПОДАРУНОК» (gift sample): **1390** — inside 1000–5000.
+
+### Suspected mechanism
+
+The filter seems to match **any** price attached to the product, not only the price the card shows: here the gift-sample price (1390 ₴) puts a 10473 ₴ perfume into 1000–5000. An unavailable variant's last price may count the same way (here it is 0, so it cannot be told apart). The original 980 ₴ card in 500–750 has no price in that range at all (variants 980, 803, 1105, 1156, 1082; gift sample 1390), so that instance needs another explanation (stale index or an earlier price).
+
 ### Proposed severity
 
 Major — the filter returns a result that contradicts the range the user chose, which damages trust in the filter.
 
 ### Bug or by design?
 
-Is the price filter indexed by something other than the variant prices shown on the site (another warehouse, a cached price, a price before a promotion ended)? If so, which price is the source of truth?
+Is the price filter indexed by something other than the variant prices shown on the site (another warehouse, a cached price, a price before a promotion ended)? If so, which price is the source of truth? Should the price of a gift sample (or of a variant that is not in stock) put a product into a price range?
 
 ### Impact on automation
 
-Not marked `test.fail`: it depends on live data and on which range a test derives. Any in-range check that meets such a card fails, and the failure message names the card and its price.
+Not marked `test.fail`: it depends on live data and on which range a test derives. The in-range check (`toHaveAllPricesWithin`) looks up every card outside the range in the product data (`GET /shop/v1/products/{id}/`, every `price.current` except 0: variants, unavailable variants, gift / sample items):
+
+- **explained** — the product carries another price inside the range: the check does not fail; the case is recorded as a `possible bug PB-01` annotation (card, shown price, in-range hidden price and where it comes from), a JSON attachment, and a line in the CI job summary;
+- **unexplained** — no such price: the check fails and the message names every such card and its price (as for the original 980 ₴ card).
 
 ### Evidence
 
 - Screenshot (the offending card is outlined in red by the tester): `attachments/pb-01-desktop.png`
 - `GET /shop/v1/categories/3/products/?priceFrom=500&priceTo=750&offset=0` → 200; the item has `price.current = 980`.
 - `GET /shop/v1/products/129533/` → `variants[].price.current` = 980, 803, 1105, 1156, 1082.
+- `GET /shop/v1/products/267819/` (2026-11-09) → variants 10473, `notAvailableVariants` 0, `promoSample.price.current` = 1390.
 
 ![PB-01](attachments/pb-01-desktop.png)
 

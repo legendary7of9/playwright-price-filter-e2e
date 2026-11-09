@@ -71,7 +71,12 @@ components and flows.
   anything else you derive with the `log` fixture.
 - A case tied to a possible bug runs as `test.fail()` with a comment linking
   `docs/possible-bugs.md#pb-xx`, and carries `@possible-bug`.
-- Never weaken the in-range assertion to make a run green (PB-01 outliers must stay visible).
+- Never weaken the in-range assertion to make a run green. The only tolerated outlier is an
+  _explained_ PB-01 one: a card outside the range whose product carries another price inside it
+  (variant, unavailable variant, gift / sample item; `GET /shop/v1/products/{id}/`). The matcher
+  records it (annotation, JSON attachment, CI job summary) instead of failing. An _unexplained_
+  outlier always fails with the card named. Do not widen this rule without updating
+  `docs/possible-bugs.md#pb-01`.
 
 ## Before committing
 
