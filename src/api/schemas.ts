@@ -87,3 +87,13 @@ export function isProduct(item: z.infer<typeof ProductListItemSchema>): item is 
 export function countProducts(response: ProductListResponse): number {
   return response.products.filter(isProduct).length
 }
+
+/**
+ * Product details (GET /shop/v1/products/{id}/). Permissive: only id and title are required, the
+ * rest (variants, notAvailableVariants, promoSample, …) passes through for generic price walks.
+ */
+export const ProductDetailsSchema = z.looseObject({
+  id: z.number().int(),
+  title: z.string(),
+})
+export type ProductDetails = z.infer<typeof ProductDetailsSchema>

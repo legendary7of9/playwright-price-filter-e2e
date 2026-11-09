@@ -7,9 +7,11 @@ import type { PriceBounds } from '../data/priceRange'
 import { firstOptionWithCount } from '../data/selection'
 import {
   FiltersResponseSchema,
+  ProductDetailsSchema,
   ProductListResponseSchema,
   isProduct,
   type FiltersResponse,
+  type ProductDetails,
   type ProductItem,
   type ProductListResponse,
 } from './schemas'
@@ -40,6 +42,15 @@ export class CatalogApi {
       maxRetries: NETWORK_RETRIES,
     })
     return parse(response, ProductListResponseSchema, 'products')
+  }
+
+  /** Product details: every variant, unavailable variant and gift / sample item with its price. */
+  async getProduct(productId: number): Promise<ProductDetails> {
+    const response = await this.request.get(`/shop/v1/products/${productId}/`, {
+      headers: HEADERS,
+      maxRetries: NETWORK_RETRIES,
+    })
+    return parse(response, ProductDetailsSchema, 'product')
   }
 
   /** Category's lowest / highest price, read without a price filter. */
