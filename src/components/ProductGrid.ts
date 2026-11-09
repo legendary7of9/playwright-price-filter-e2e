@@ -35,6 +35,7 @@ export class ProductGrid {
         currentPriceText: text(node, selectors.currentPrice),
         oldPriceText: text(node, selectors.oldPrice),
         sponsored: node.querySelector(selectors.sponsored) !== null,
+        productHref: node.querySelector(selectors.link)?.getAttribute('href') ?? null,
       }))
     }, PRODUCT_CARD_SELECTORS)
   }

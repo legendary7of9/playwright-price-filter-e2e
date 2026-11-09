@@ -3,6 +3,8 @@ import type { Locator } from '@playwright/test'
 /** Class tokens inside a regular product card. Shared with ProductGrid's bulk snapshot. */
 export const PRODUCT_CARD_SELECTORS = {
   title: '[class~="ProductCard__title"]',
+  /** Main card link: "/ua/product/{id}/". */
+  link: '[class~="ProductCard__link"]',
   subTitle: '[class~="ProductCard__subTitle"]',
   currentPrice: '[class~="Price__priceCurrent"]',
   oldPrice: '[class~="Price__priceOld"]',
@@ -34,4 +36,6 @@ export interface CardSnapshot {
   readonly currentPriceText: string | null
   readonly oldPriceText: string | null
   readonly sponsored: boolean
+  /** href of the card link ("/ua/product/{id}/"), null if the card has none. */
+  readonly productHref: string | null
 }

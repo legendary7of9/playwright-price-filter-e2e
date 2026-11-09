@@ -1,11 +1,13 @@
-import { expect as baseExpect, type Page } from '@playwright/test'
+import { expect as baseExpect, test, type Page } from '@playwright/test'
 
 import type { CardSnapshot } from '../components/ProductCard'
 import type { ProductGrid } from '../components/ProductGrid'
+import { priceExplainingOutlier, productIdFromHref, type LabelledPrice } from '../data/outliers'
 import { isWithinRange } from '../data/priceRange'
 import { orderBreaks } from '../data/selection'
 import { readPriceHash, priceHashMatches, type PriceHashState } from '../utils/priceHash'
 import { tryParsePrice } from '../utils/priceParser'
+import { getOutlierExplainer } from './outlierExplainer'
 
 export interface PriceRangeExpectation {
   /** Inclusive lower bound; omit for an open range. */
@@ -16,11 +18,25 @@ export interface PriceRangeExpectation {
   readonly minPricedCards?: number
 }
 
+/** A priced card shown outside the range (or a price that could not be parsed). */
+interface Offender {
+  /** "#10 "Title": 980 ₴ (old 1371 ₴)" — the line shown in the failure message. */
+  readonly line: string
+  readonly title: string
+  readonly shownPrice: number | null
+  readonly productId: number | null
+}
+
 interface PriceCheck {
-  readonly ok: boolean
   readonly pricedCount: number
   readonly skippedCount: number
-  readonly offenders: readonly string[]
+  readonly offenders: readonly Offender[]
+}
+
+/** An outlier whose product carries another price inside the range (PB-01). */
+interface ExplainedOutlier {
+  readonly offender: Offender
+  readonly hiddenPrice: LabelledPrice
 }
 
 /**
@@ -29,15 +45,21 @@ interface PriceCheck {
  * such as PB-01 is visible in the report without re-running.
  */
 function checkPrices(cards: readonly CardSnapshot[], range: PriceRangeExpectation): PriceCheck {
-  const offenders: string[] = []
+  const offenders: Offender[] = []
   let pricedCount = 0
   let skippedCount = 0
   for (const card of cards) {
+    const productId = productIdFromHref(card.productHref)
     let price: number | null
     try {
       price = tryParsePrice(card.currentPriceText)
     } catch (error) {
-      offenders.push(`#${card.index + 1} "${card.title}": ${(error as Error).message}`)
+      offenders.push({
+        line: `#${card.index + 1} "${card.title}": ${(error as Error).message}`,
+        title: card.title,
+        shownPrice: null,
+        productId,
+      })
       continue
     }
     if (price === null) {
@@ -48,18 +70,87 @@ function checkPrices(cards: readonly CardSnapshot[], range: PriceRangeExpectatio
     if (!isWithinRange(price, range)) {
       const old = card.oldPriceText ? ` (old ${card.oldPriceText})` : ''
       const sponsored = card.sponsored ? ' [sponsored]' : ''
-      offenders.push(
-        `#${card.index + 1} "${card.title}": ${card.currentPriceText}${old}${sponsored}`,
-      )
+      offenders.push({
+        line: `#${card.index + 1} "${card.title}": ${card.currentPriceText}${old}${sponsored}`,
+        title: card.title,
+        shownPrice: price,
+        productId,
+      })
     }
   }
-  const minPriced = range.minPricedCards ?? 1
-  return {
-    ok: offenders.length === 0 && pricedCount >= minPriced,
-    pricedCount,
-    skippedCount,
-    offenders,
+  return { pricedCount, skippedCount, offenders }
+}
+
+/**
+ * Splits outliers into explained (the product has another price inside the range, PB-01) and
+ * unexplained ones. Product prices are fetched once per product id and cached for the polling
+ * loop. Without an installed explainer, or when the lookup fails, an outlier stays unexplained.
+ */
+function makeOutlierSplitter(range: PriceRangeExpectation) {
+  const explainer = getOutlierExplainer()
+  const cache = new Map<number, Promise<readonly LabelledPrice[] | null>>()
+  const pricesOf = (productId: number): Promise<readonly LabelledPrice[] | null> => {
+    let prices = cache.get(productId)
+    if (!prices) {
+      prices = explainer ? explainer(productId).catch(() => null) : Promise.resolve(null)
+      cache.set(productId, prices)
+    }
+    return prices
   }
+  return async (
+    offenders: readonly Offender[],
+  ): Promise<{ explained: ExplainedOutlier[]; unexplained: Offender[] }> => {
+    const explained: ExplainedOutlier[] = []
+    const unexplained: Offender[] = []
+    const lookups = await Promise.all(
+      offenders.map(async (offender) => {
+        const prices =
+          offender.shownPrice !== null && offender.productId !== null
+            ? await pricesOf(offender.productId)
+            : null
+        return { offender, hiddenPrice: prices ? priceExplainingOutlier(prices, range) : undefined }
+      }),
+    )
+    for (const { offender, hiddenPrice } of lookups) {
+      if (hiddenPrice) explained.push({ offender, hiddenPrice })
+      else unexplained.push(offender)
+    }
+    return { explained, unexplained }
+  }
+}
+
+/** Records explained PB-01 outliers on the running test: one annotation each plus a JSON file. */
+async function recordExplained(
+  explained: readonly ExplainedOutlier[],
+  range: PriceRangeExpectation,
+): Promise<void> {
+  const info = test.info()
+  for (const { offender, hiddenPrice } of explained) {
+    info.annotations.push({
+      type: 'possible bug PB-01',
+      description:
+        `"${offender.title}" shown at ${offender.shownPrice ?? '?'} ₴ in ${describeRange(range)}; ` +
+        `in-range hidden price ${hiddenPrice.price} ₴ (${hiddenPrice.label}), ` +
+        `product ${offender.productId ?? '?'}`,
+    })
+  }
+  await info.attach('pb-01-explained-outliers.json', {
+    contentType: 'application/json',
+    body: JSON.stringify(
+      {
+        range: { min: range.min ?? null, max: range.max ?? null },
+        outliers: explained.map(({ offender, hiddenPrice }) => ({
+          productId: offender.productId,
+          title: offender.title,
+          shownPrice: offender.shownPrice,
+          hiddenPrice: hiddenPrice.price,
+          hiddenPriceSource: hiddenPrice.label,
+        })),
+      },
+      null,
+      2,
+    ),
+  })
 }
 
 function describeRange(range: PriceRangeExpectation): string {
@@ -78,40 +169,72 @@ function describeHash(state: PriceHashState): string {
  * expect timeout, because the grid re-renders shortly after the catalogue response.
  */
 export const expect = baseExpect.extend({
+  /**
+   * Every priced card is within the range, both ends inclusive. A card outside it is tolerated
+   * only when it is an *explained* PB-01 outlier (its product carries another price inside the
+   * range, e.g. a gift sample or an unavailable variant); that is recorded as a "possible bug
+   * PB-01" annotation and a JSON attachment. Unexplained outliers fail, listed one per line.
+   */
   async toHaveAllPricesWithin(
     grid: ProductGrid,
     range: PriceRangeExpectation,
     options?: { timeout?: number },
   ) {
     const name = 'toHaveAllPricesWithin'
-    let check: PriceCheck = { ok: false, pricedCount: 0, skippedCount: 0, offenders: [] }
+    const minPriced = range.minPricedCards ?? 1
+    const split = makeOutlierSplitter(range)
+    // Only a completed poll iteration updates the observed state, all at once: a timeout can
+    // interrupt an iteration that is still looking up product prices.
+    let check: PriceCheck = { pricedCount: 0, skippedCount: 0, offenders: [] }
+    let explained: ExplainedOutlier[] = []
+    let unexplained: Offender[] = []
+    let observed = false
+    const ok = (): boolean => observed && unexplained.length === 0 && check.pricedCount >= minPriced
     try {
       await baseExpect
         .poll(
           async () => {
-            check = checkPrices(await grid.readCards(), range)
-            return check.ok
+            const nextCheck = checkPrices(await grid.readCards(), range)
+            const next = await split(nextCheck.offenders)
+            check = nextCheck
+            explained = next.explained
+            unexplained = next.unexplained
+            observed = true
+            return ok()
           },
           { timeout: options?.timeout ?? this.timeout },
         )
         .toBe(!this.isNot)
     } catch {
-      // Fall through: `check` holds the last observed state for the message.
+      // Fall through: the last observed state is reported below.
     }
-    const pass = check.ok
+    const pass = ok()
+    if (pass && !this.isNot && explained.length > 0) {
+      await recordExplained(explained, range)
+    }
     const message = (): string => {
       const header = `${this.utils.matcherHint(name, 'grid', 'range', { isNot: this.isNot })}\n\n`
       const summary =
         `Expected every priced card${this.isNot ? ' not' : ''} to be within ${describeRange(range)} ` +
-        `(at least ${range.minPricedCards ?? 1} priced card(s)).\n` +
+        `(at least ${minPriced} priced card(s)).\n` +
         `Priced cards: ${check.pricedCount}, without price (skipped): ${check.skippedCount}.`
       const list =
-        check.offenders.length > 0
-          ? `\nOut of range (${check.offenders.length}):\n  ${check.offenders.join('\n  ')}`
+        unexplained.length > 0
+          ? `\nOut of range (${unexplained.length}):\n  ${unexplained.map((o) => o.line).join('\n  ')}`
           : ''
-      return header + summary + list
+      const tolerated =
+        explained.length > 0
+          ? `\nExplained PB-01 outliers (${explained.length}, product has an in-range price):\n  ` +
+            explained
+              .map(
+                ({ offender, hiddenPrice }) =>
+                  `${offender.line} → ${hiddenPrice.price} ₴ ${hiddenPrice.label}`,
+              )
+              .join('\n  ')
+          : ''
+      return header + summary + list + tolerated
     }
-    return { pass, message, name, expected: range, actual: check.offenders }
+    return { pass, message, name, expected: range, actual: unexplained.map((o) => o.line) }
   },
 
   /**
