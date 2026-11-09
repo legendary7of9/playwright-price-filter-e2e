@@ -30,6 +30,18 @@ export function bucketOf(test: TestCase): Bucket {
   }
 }
 
+/** Annotation type the in-range matcher records for an explained PB-01 outlier. */
+export const PB01_ANNOTATION = 'possible bug PB-01'
+const MAX_PB01_LINES = 30
+
+/** Explained PB-01 outliers of a test (last run), as "[project] title — description" lines. */
+export function pb01Lines(test: TestCase): string[] {
+  const project = test.parent.project()?.name ?? 'unknown'
+  return test.annotations
+    .filter((annotation) => annotation.type === PB01_ANNOTATION)
+    .map((annotation) => `[${project}] ${test.title} — ${annotation.description ?? ''}`)
+}
+
 /**
  * Writes a Markdown table of results per project to the GitHub Actions job summary
  * ($GITHUB_STEP_SUMMARY). Does nothing outside GitHub Actions. Never throws: a reporter error
@@ -75,6 +87,24 @@ export default class GitHubSummaryReporter implements Reporter {
     const divider = `|---|${COLUMNS.map(() => '---:').join('|')}|`
     const totalRow = `| **Total** | ${COLUMNS.map(([bucket]) => `**${total[bucket]}**`).join(' | ')} |`
     const minutes = (result.duration / 60_000).toFixed(1)
+    const pb01 = [
+      ...new Set((this.root?.allTests() ?? []).flatMap((test) => pb01Lines(test))),
+    ].sort()
+    const pb01Section =
+      pb01.length === 0
+        ? []
+        : [
+            `#### Explained PB-01 outliers: ${pb01.length}`,
+            '',
+            'Cards shown outside the filtered range whose product carries another price inside it ' +
+              '(docs/possible-bugs.md#pb-01). They do not fail the run.',
+            '',
+            ...pb01.slice(0, MAX_PB01_LINES).map((line) => `- ${line}`),
+            ...(pb01.length > MAX_PB01_LINES
+              ? [`- … and ${pb01.length - MAX_PB01_LINES} more (see the HTML report)`]
+              : []),
+            '',
+          ]
     return [
       `### Playwright results: ${result.status}`,
       '',
@@ -86,6 +116,7 @@ export default class GitHubSummaryReporter implements Reporter {
       `Duration: ${minutes} min. "Expected fail" = \`test.fail\` cases tied to a possible bug ` +
         '(docs/possible-bugs.md) that still reproduces.',
       '',
+      ...pb01Section,
     ].join('\n')
   }
 }
