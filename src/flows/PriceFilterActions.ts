@@ -19,6 +19,9 @@ import {
 } from '../utils/priceHash'
 import { parsePresetLabel } from '../utils/priceParser'
 
+/** Retypes after the page re-mounted the form under the keyboard (see `typeIntoMinimum`). */
+const MAX_RETYPES = 2
+
 /** How the page settled after opening a link whose outcome is not known in advance. */
 export interface LinkOutcome {
   readonly outcome: 'not-found' | 'category'
@@ -88,14 +91,24 @@ export class PriceFilterActions {
 
   /**
    * "Type … into «Від»", one character at a time, without applying. The outcome is not known in
-   * advance (validation cases), so there is nothing to wait for; follow with `moveFocusOut`.
+   * advance (validation cases), so there is no response to wait for; follow with `moveFocusOut`.
+   *
+   * The only thing known is that the field must not be empty after typing. If it is, the page
+   * re-mounted the form under the keyboard (the stale-list refetch, see `applyState`): wait until
+   * the form is interactive again and type once more, at most twice. Otherwise a lost keystroke
+   * would look like "the site rejected the value" and hide the possible bug under test.
    */
   async typeIntoMinimum(characters: readonly string[]): Promise<void> {
-    await this.openPriceFields()
     const input = this.categoryPage.priceFilter.minInput
-    await input.click()
-    for (const character of characters) {
-      await input.press(character === ' ' ? 'Space' : character)
+    for (let attempt = 0; ; attempt += 1) {
+      await this.openPriceFields()
+      await input.click()
+      for (const character of characters) {
+        await input.press(character === ' ' ? 'Space' : character)
+      }
+      if (attempt === MAX_RETYPES || (await input.inputValue()) !== '') return
+      await this.categoryPage.waitForRender()
+      await this.categoryPage.waitUntilInteractive()
     }
   }
 

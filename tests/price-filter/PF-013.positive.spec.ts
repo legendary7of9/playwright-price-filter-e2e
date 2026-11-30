@@ -45,6 +45,7 @@ for (const category of categoriesUnderTest) {
 
           await expect(selectedFilters.chips).toHaveCount(2)
           await expect(selectedFilters.chip(brand.name)).toBeVisible()
+          await expect(brandFilter.checkbox(brand.name)).toBeChecked()
           await expect(selectedFilters.priceChip({ from: lower, to: upper })).toBeVisible()
           await expect(selectedFilters.clearAllButton).toBeVisible()
         })
@@ -59,10 +60,10 @@ for (const category of categoriesUnderTest) {
           return response.availableCount
         })
 
-        await test.step('Assert: the price fields are empty, the brand is unticked, the counter is unfiltered', async () => {
+        await test.step('Assert: the price fields are empty, no brand is ticked, the counter is unfiltered', async () => {
           await expect(block.minInput).toHaveValue('')
           await expect(block.maxInput).toHaveValue('')
-          await expect(brandFilter.checkbox(brand.name)).not.toBeChecked()
+          await expect(brandFilter.checkedBoxes).toHaveCount(0)
           await expect(productGrid.counter).toHaveText(productCounterText(unfiltered))
         })
       },

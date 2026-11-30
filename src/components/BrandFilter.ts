@@ -17,9 +17,16 @@ import { escapeRegExp } from '../utils/priceParser'
  */
 export class BrandFilter {
   readonly options: Locator
+  /**
+   * Hidden checkboxes of the ticked rows. Use it to assert that no brand is ticked: with nothing
+   * selected the group renders only the top brands and the start of the alphabet (checked live
+   * 2026-11-30), so the row of a brand that was unticked may not exist at all.
+   */
+  readonly checkedBoxes: Locator
 
   constructor(readonly page: Page) {
     this.options = page.locator('[class~="FilterBrandOptionRow__option"]')
+    this.checkedBoxes = this.options.locator('input[type="checkbox"]:checked')
   }
 
   /** Text span of the row: "Name (count)" followed by an optional icon ligature. */
