@@ -1,11 +1,11 @@
 <div align="center">
 
-# makeup.com.ua — Price Filter Tests
+# E-commerce Price Filter — Playwright E2E
 
-**Playwright + TypeScript UI tests for the «Вартість» (price) filter on a makeup.com.ua category page — desktop and mobile.**
+**Playwright + TypeScript UI tests for the price filter on a category page of a live e-commerce site — desktop and mobile.**
 
-[![CI](https://github.com/legendary7of9/makeup-price-filter-tests/actions/workflows/ci.yml/badge.svg)](https://github.com/legendary7of9/makeup-price-filter-tests/actions/workflows/ci.yml)
-[![Test report](https://img.shields.io/badge/report-GitHub%20Pages-2ea44f?logo=github)](https://legendary7of9.github.io/makeup-price-filter-tests/)
+[![CI](https://github.com/legendary7of9/playwright-price-filter-e2e/actions/workflows/ci.yml/badge.svg)](https://github.com/legendary7of9/playwright-price-filter-e2e/actions/workflows/ci.yml)
+[![Test report](https://img.shields.io/badge/report-GitHub%20Pages-2ea44f?logo=github)](https://legendary7of9.github.io/playwright-price-filter-e2e/)
 ![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-%E2%89%A520.19-339933?logo=node.js&logoColor=white)
@@ -18,6 +18,8 @@
 
 ## 📌 Task
 
+System under test: the category page of [makeup.com.ua](https://makeup.com.ua) (UA locale), tested read-only on production.
+
 > Cover the «Ціна» filter on a category page of makeup.com.ua with autotests, for the desktop and mobile versions. Playwright + TypeScript, clear project structure, stable tests that do not depend on specific products or prices, run instructions in the README.
 
 On the live site the filter is labelled **«Вартість»**: two fields **«Від» / «До»** that apply when focus leaves the field, eight preset ranges, a chip in the selected-filters bar, and the state kept in the URL hash (`#price_from=…&price_to=…`). On mobile it lives inside a full-screen **Filter** panel.
@@ -25,8 +27,8 @@ On the live site the filter is labelled **«Вартість»**: two fields **�
 ## 🚀 Quick start
 
 ```bash
-git clone https://github.com/legendary7of9/makeup-price-filter-tests.git
-cd makeup-price-filter-tests
+git clone https://github.com/legendary7of9/playwright-price-filter-e2e.git
+cd playwright-price-filter-e2e
 npm ci                          # Node ≥ 20.19 (.nvmrc: 22)
 npx playwright install --with-deps chromium webkit
 npm test                        # all projects: desktop-chrome, mobile-android, mobile-ios
@@ -166,7 +168,7 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) on every push and pull reque
 1. **Validate** — Prettier, ESLint, `tsc --noEmit`, dependency-cruiser, Vitest.
 2. **Health check** — the site and catalogue API answer; otherwise the job stops immediately instead of timing out test by test.
 3. **E2E matrix** — `desktop-chrome`, `mobile-android`, `mobile-ios` in parallel.
-4. **Merged report** — blob reports from all projects merged into one HTML report, published to **[GitHub Pages](https://legendary7of9.github.io/makeup-price-filter-tests/)**, plus a pass / fail / flaky / expected-fail table and the list of explained PB-01 outliers in the run's Job Summary.
+4. **Merged report** — blob reports from all projects merged into one HTML report, published to **[GitHub Pages](https://legendary7of9.github.io/playwright-price-filter-e2e/)**, plus a pass / fail / flaky / expected-fail table and the list of explained PB-01 outliers in the run's Job Summary.
 
 [stability.yml](.github/workflows/stability.yml) — manual run with a configurable `--repeat-each` to check for flakiness.
 

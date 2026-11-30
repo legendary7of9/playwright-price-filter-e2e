@@ -1,8 +1,8 @@
 {
-  "name": "makeup-price-filter-tests",
+  "name": "playwright-price-filter-e2e",
   "version": "1.0.0",
   "private": true,
-  "description": "Playwright + TypeScript UI tests for the price filter on a makeup.com.ua category page (desktop and mobile).",
+  "description": "Playwright + TypeScript UI tests for the price filter on an e-commerce category page (desktop and mobile).",
   "license": "MIT",
   "engines": {
     "node": ">=20.19"
