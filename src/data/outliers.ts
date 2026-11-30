@@ -3,7 +3,8 @@
  *
  * The decision rule (agreed with the product owner of this suite, 2026-11-09): an outlier is
  * *explained* when the product carries another price that is inside the range: a hidden variant,
- * an unavailable variant or a gift / sample item. The filter then matched a price the card does
+ * an unavailable variant, a gift / sample item or the price after an additional order discount
+ * (`analytics.price`, 2026-11-30). The filter then matched a price the card does
  * not show (PB-01). Otherwise it is *unexplained* and still fails the in-range check.
  */
 
@@ -14,10 +15,11 @@ export interface LabelledPrice {
 }
 
 /**
- * Walks any JSON value and returns every object with a numeric `price.current`, labelled with
- * its path and title. Prices of 0 (unpriced, unavailable variants) and non-finite values are
- * ignored. Generic on purpose: variants, notAvailableVariants, promoSample and future fields are
- * all covered without knowing their names.
+ * Walks any JSON value and returns every price it carries, labelled with its path and title:
+ * objects with a numeric `price.current` (variants, notAvailableVariants, promoSample) and plain
+ * numeric `price` fields (`analytics.price`: the price after an additional order discount, which
+ * the card does not show). Prices of 0 (unpriced, unavailable variants) and non-finite values are
+ * ignored. Generic on purpose: future fields are covered without knowing their names.
  */
 export function collectPrices(value: unknown, path = '$'): LabelledPrice[] {
   if (Array.isArray(value)) {
@@ -27,6 +29,9 @@ export function collectPrices(value: unknown, path = '$'): LabelledPrice[] {
   const record = value as Record<string, unknown>
   const found: LabelledPrice[] = []
   const price = record.price
+  if (typeof price === 'number' && Number.isFinite(price) && price !== 0) {
+    found.push({ price, label: `${path}.price` })
+  }
   if (price !== null && typeof price === 'object') {
     const current = (price as Record<string, unknown>).current
     if (typeof current === 'number' && Number.isFinite(current) && current !== 0) {

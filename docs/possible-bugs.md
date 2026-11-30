@@ -13,7 +13,7 @@ I found these items while preparing the test task (UI tests for the price filter
 
 | ID              | Title                                                                      | Proposed severity | Status (re-check 2026-11-07)                                                                                | Related test case(s)                                                      |
 | --------------- | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible; second instance 2026-11-09 (gift-sample price, 1000–5000)                                     | every in-range check (explained outliers recorded, unexplained ones fail) |
+| [PB-01](#pb-01) | Card priced outside the selected range appears in the result               | Major             | Reproducible; more instances 2026-11-09 (gift sample) and 2026-11-30 (order discount)                       | every in-range check (explained outliers recorded, unexplained ones fail) |
 | [PB-02](#pb-02) | Non-numeric price in the link shows «Сторінка не знайдена!»                | Major             | Reproducible (desktop); confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07) | PF-011 (`test.fail`)                                                      |
 | [PB-03](#pb-03) | Inverted range («Від» > «До») lists products that contradict the chip      | Minor             | Reproducible; confirmed on Pixel 7 and iPhone 13 device emulation in both categories (2026-11-07)           | PF-008 (`test.fail`)                                                      |
 | [PB-04](#pb-04) | «До» below the category's lowest price still returns products              | Minor             | Reproducible                                                                                                | PF-008 (description)                                                      |
@@ -38,7 +38,7 @@ Severity scale: Blocker / Critical / Major / Minor / Trivial. These are proposal
 
 ### Summary
 
-With the range 500–750 ₴ applied, the first page lists a card priced 980 ₴ (old price 1371 ₴). None of that product's variants is priced inside the range, so this is either stale product data or a filter-index defect. We cannot tell which from the outside. A second instance on 2026-11-09 (a 10473 ₴ card in 1000–5000) is explained by a price the card does not show: the product's gift sample (1390 ₴).
+With the range 500–750 ₴ applied, the first page lists a card priced 980 ₴ (old price 1371 ₴). None of that product's variants is priced inside the range, so this is either stale product data or a filter-index defect. We cannot tell which from the outside. A second instance on 2026-11-09 (a 10473 ₴ card in 1000–5000) is explained by a price the card does not show: the product's gift sample (1390 ₴). A third instance on 2026-11-30 (a 3690 ₴ card in 1750–3586) is explained by the price after an additional order discount (3405 ₴).
 
 ### Environment
 
@@ -70,9 +70,17 @@ Found by CI (GitHub Actions run 42586318508, PF-004 on «Парфумерія»,
 - 50ml (`notAvailableVariants`): price 0, not in stock;
 - `promoSample` «ПРОБНИК У ПОДАРУНОК» (gift sample): **1390** — inside 1000–5000.
 
+### Third instance (2026-11-30)
+
+Found by CI (GitHub Actions run 46372232405; PF-003, PF-005, PF-017, PF-019 on «Парфумерія», range 1750–3586; all three projects and the retry). The result lists «Jean Paul Gaultier Le Male Le Parfum» (`/ua/product/851805/`) at **3690 ₴** (old 5160 ₴). Its product data (`GET /shop/v1/products/851805/`):
+
+- 75ml: 3690, in stock;
+- `discount` «Додаткові знижки»: «При покупці цього товару діє знижка на замовлення в розмірі 285 ₴»;
+- `analytics.price` (and `analytics.variantsData.1882731_3.price`): **3405** = 3690 − 285 — inside 1750–3586.
+
 ### Suspected mechanism
 
-The filter seems to match **any** price attached to the product, not only the price the card shows: here the gift-sample price (1390 ₴) puts a 10473 ₴ perfume into 1000–5000. An unavailable variant's last price may count the same way (here it is 0, so it cannot be told apart). The original 980 ₴ card in 500–750 has no price in that range at all (variants 980, 803, 1105, 1156, 1082; gift sample 1390), so that instance needs another explanation (stale index or an earlier price).
+The filter seems to match **any** price attached to the product, not only the price the card shows: here the gift-sample price (1390 ₴) puts a 10473 ₴ perfume into 1000–5000, and the price after an order-level discount (3405 ₴, shown nowhere on the card) puts a 3690 ₴ perfume into 1750–3586. An unavailable variant's last price may count the same way (here it is 0, so it cannot be told apart). The original 980 ₴ card in 500–750 has no price in that range at all (variants 980, 803, 1105, 1156, 1082; gift sample 1390), so that instance needs another explanation (stale index or an earlier price).
 
 ### Proposed severity
 
@@ -80,11 +88,11 @@ Major — the filter returns a result that contradicts the range the user chose,
 
 ### Bug or by design?
 
-Is the price filter indexed by something other than the variant prices shown on the site (another warehouse, a cached price, a price before a promotion ended)? If so, which price is the source of truth? Should the price of a gift sample (or of a variant that is not in stock) put a product into a price range?
+Is the price filter indexed by something other than the variant prices shown on the site (another warehouse, a cached price, a price before a promotion ended)? If so, which price is the source of truth? Should the price of a gift sample (or of a variant that is not in stock) put a product into a price range? Should an order-level discount that applies only at checkout?
 
 ### Impact on automation
 
-Not marked `test.fail`: it depends on live data and on which range a test derives. The in-range check (`toHaveAllPricesWithin`) looks up every card outside the range in the product data (`GET /shop/v1/products/{id}/`, every `price.current` except 0: variants, unavailable variants, gift / sample items):
+Not marked `test.fail`: it depends on live data and on which range a test derives. The in-range check (`toHaveAllPricesWithin`) looks up every card outside the range in the product data (`GET /shop/v1/products/{id}/`, every `price.current` and plain numeric `price` except 0: variants, unavailable variants, gift / sample items, `analytics.price` after an additional order discount):
 
 - **explained** — the product carries another price inside the range: the check does not fail; the case is recorded as a `possible bug PB-01` annotation (card, shown price, in-range hidden price and where it comes from), a JSON attachment, and a line in the CI job summary;
 - **unexplained** — no such price: the check fails and the message names every such card and its price (as for the original 980 ₴ card).
@@ -95,6 +103,7 @@ Not marked `test.fail`: it depends on live data and on which range a test derive
 - `GET /shop/v1/categories/3/products/?priceFrom=500&priceTo=750&offset=0` → 200; the item has `price.current = 980`.
 - `GET /shop/v1/products/129533/` → `variants[].price.current` = 980, 803, 1105, 1156, 1082.
 - `GET /shop/v1/products/267819/` (2026-11-09) → variants 10473, `notAvailableVariants` 0, `promoSample.price.current` = 1390.
+- `GET /shop/v1/products/851805/` (2026-11-30) → variants 3690, `discount` 285 ₴ on the order, `analytics.price` = 3405.
 
 ![PB-01](attachments/pb-01-desktop.png)
 

@@ -10,6 +10,13 @@ const KIRKE = {
   notAvailableVariants: [{ title: '50ml', inStock: false, price: { current: 0 } }],
   promoSample: { title: 'ПРОБНИК У ПОДАРУНОК', price: { current: 1390 } },
 }
+// GET /shop/v1/products/851805/ (2026-11-30): «Додаткові знижки» — 285 ₴ off the order.
+const LE_MALE_LE_PARFUM = {
+  title: 'Jean Paul Gaultier Le Male Le Parfum',
+  price: { current: 3690, old: 5160 },
+  variants: [{ title: '75ml', inStock: true, price: { current: 3690 } }],
+  analytics: { price: 3405, variantsData: { '1882731_3': { price: 3405 } } },
+}
 const BANDERAS_2026_11_07 = {
   title: 'Banderas King of Seduction',
   price: { current: 980 },
@@ -25,9 +32,19 @@ describe('collectPrices', () => {
     ])
   })
 
+  it('also reads plain numeric price fields such as analytics.price', () => {
+    expect(collectPrices(LE_MALE_LE_PARFUM)).toEqual([
+      { price: 3690, label: '$ «Jean Paul Gaultier Le Male Le Parfum»' },
+      { price: 3690, label: '$.variants[0] «75ml»' },
+      { price: 3405, label: '$.analytics.price' },
+      { price: 3405, label: '$.analytics.variantsData.1882731_3.price' },
+    ])
+  })
+
   it('returns nothing for values without prices', () => {
     expect(collectPrices(null)).toEqual([])
     expect(collectPrices({ price: { current: 'x' }, list: [1, 'a'] })).toEqual([])
+    expect(collectPrices({ price: 0, analytics: { price: Number.NaN } })).toEqual([])
   })
 })
 
@@ -37,6 +54,12 @@ describe('priceExplainingOutlier', () => {
       price: 1390,
       label: '$.promoSample «ПРОБНИК У ПОДАРУНОК»',
     })
+  })
+
+  it('explains the 2026-11-30 Le Male Le Parfum outlier in 1750–3586 by the order discount', () => {
+    expect(
+      priceExplainingOutlier(collectPrices(LE_MALE_LE_PARFUM), { min: 1750, max: 3586 }),
+    ).toEqual({ price: 3405, label: '$.analytics.price' })
   })
 
   it('leaves the original PB-01 card (980 in 500–750) unexplained', () => {
